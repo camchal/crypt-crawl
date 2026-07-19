@@ -25,8 +25,8 @@ size cap → Origin allow-list → CSRF token → zod validate → rate limit �
 ## CSRF / Cross-Site WebSocket Hijacking (CSWSH)
 
 WebSockets are **not** protected by the same-origin policy the way `fetch` is, and
-they don't send/enforce CORS. A malicious page can open `ws://your-host` from the
-victim's browser. Two layers defend against this:
+they don't send/enforce CORS. A malicious page can open a WebSocket to your host
+from the victim's browser. Two layers defend against this:
 
 1. **Origin allow-list on upgrade.** The `WebSocketGateway` inspects the `Origin`
    header on the HTTP `Upgrade` request and rejects anything not explicitly

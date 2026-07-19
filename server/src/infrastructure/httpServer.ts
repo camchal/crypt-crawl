@@ -42,9 +42,13 @@ export const createHttpServer = (deps: HttpServerDeps): Server => {
         res.end(JSON.stringify({ error: "forbidden" }));
         return;
       }
-      // Allow same-origin credentialed fetch of the token.
-      const origin = req.headers.origin;
-      if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
+      // Echo back only an origin taken from our own allow-list (never the raw
+      // request header), so the token stays readable only by vetted origins.
+      const requestOrigin = req.headers.origin;
+      const allowedOrigin = requestOrigin
+        ? [...deps.allowedOrigins].find((o) => o === requestOrigin)
+        : undefined;
+      if (allowedOrigin) res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
       res.setHeader("Vary", "Origin");
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ csrfToken: deps.csrf.issue() }));
