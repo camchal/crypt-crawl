@@ -1,11 +1,50 @@
-import type { Tex } from "./raycast.js";
-import { quantizeRGBA } from "./palette.js";
+import { quantizeRGBA } from "../assets/palette.js";
+import type { Tex } from "./raycaster.js";
+
+const WALL_URL = "/textures/wall.png";
+const FLOOR_URL = "/textures/floor.png";
+const HERO_URL = "/textures/hero.png";
+
+/**
+ * Procedural brick fallback, used until (or instead of) the generated wall art.
+ * Keeps the app rendering something crypt-like before the PNGs load.
+ */
+export function makeBrick(): Tex {
+  const w = 64;
+  const h = 64;
+  const data = new Uint8ClampedArray(w * h * 3);
+  const brickH = 16;
+  const brickW = 32;
+  for (let y = 0; y < h; y++) {
+    const row = Math.floor(y / brickH);
+    const offset = row % 2 ? brickW / 2 : 0;
+    for (let x = 0; x < w; x++) {
+      const mortar =
+        y % brickH === 0 || y % brickH === brickH - 1 || (x + offset) % brickW === 0;
+      const jitter = ((x * 13 + y * 7) % 11) - 5;
+      let r: number, g: number, b: number;
+      if (mortar) {
+        r = 42;
+        g = 40;
+        b = 48;
+      } else {
+        r = 96 + jitter;
+        g = 70 + jitter;
+        b = 78 + jitter;
+      }
+      const i = (y * w + x) * 3;
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+    }
+  }
+  return { w, h, data };
+}
 
 /**
  * Load an image, downscale it to a small power-of-two tile, palette-quantize it,
  * and return it as an RGB `Tex` the raycaster can sample. Returns null on any
- * failure so callers can fall back to a procedural texture. This runs entirely in
- * the browser (canvas), so the generator script only has to save raw PNGs.
+ * failure so callers can fall back to a procedural texture.
  */
 export async function loadWallTex(url: string, size = 64): Promise<Tex | null> {
   const id = await drawToImageData(url, size, size);
@@ -69,4 +108,28 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     img.onerror = reject;
     img.src = url;
   });
+}
+
+/**
+ * Holds the wall/floor/hero art for the renderer. Starts with the procedural
+ * brick so the scene draws immediately, then swaps in the generated PNGs once
+ * they load — silently keeping the fallback if a file is missing.
+ */
+export class TextureAtlas {
+  wall: Tex = makeBrick();
+  floor: Tex | null = null;
+  hero: HTMLCanvasElement | null = null;
+
+  /** Kick off async loads; the fields update in place as art arrives. */
+  load(): void {
+    void loadWallTex(WALL_URL).then((t) => {
+      if (t) this.wall = t;
+    });
+    void loadWallTex(FLOOR_URL).then((t) => {
+      if (t) this.floor = t;
+    });
+    void loadSprite(HERO_URL).then((c) => {
+      if (c) this.hero = c;
+    });
+  }
 }

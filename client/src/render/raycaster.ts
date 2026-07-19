@@ -1,4 +1,4 @@
-import type { Dir, Tile } from "@crypt-crawl/shared";
+import { Direction, type Tile } from "@crypt-crawl/shared";
 
 // Internal render resolution; the canvas is CSS-scaled up for a crisp retro look.
 export const RENDER_W = 360;
@@ -6,11 +6,14 @@ export const RENDER_H = 240;
 
 const FOV = 0.66; // camera-plane half-length ~ 66 degree field of view
 const MAX_DIST = 20; // occupancy units before a ray gives up
+// One floor texture repeat spans this many occupancy units (2 = one maze cell).
+const FLOOR_TILE = 2;
 
+/** Occupancy grid derived from the thin-wall maze: 1 = wall, 0 = floor. */
 export interface Occ {
   w: number;
   h: number;
-  cells: Uint8Array; // 1 = wall, 0 = floor
+  cells: Uint8Array;
 }
 
 export interface Cam {
@@ -19,10 +22,23 @@ export interface Cam {
   angle: number;
 }
 
+/** Palette-quantized RGB tile the raycaster samples per-pixel. */
 export interface Tex {
   w: number;
   h: number;
   data: Uint8ClampedArray; // rgb
+}
+
+/** North faces -y. Angles by cardinal direction: N=-pi/2, E=0, S=pi/2, W=pi. */
+const DIRECTION_ANGLE: Readonly<Record<Direction, number>> = {
+  [Direction.North]: -Math.PI / 2,
+  [Direction.East]: 0,
+  [Direction.South]: Math.PI / 2,
+  [Direction.West]: Math.PI,
+};
+
+export function facingToAngle(dir: Direction): number {
+  return DIRECTION_ANGLE[dir];
 }
 
 /**
@@ -30,7 +46,7 @@ export interface Tex {
  * floor, even rows/cols are walls/posts. Standard DDA raycasting then works
  * directly on it.
  */
-export function buildOccupancy(tiles: Tile[], W: number, H: number): Occ {
+export function buildOccupancy(tiles: readonly Tile[], W: number, H: number): Occ {
   const ow = 2 * W + 1;
   const oh = 2 * H + 1;
   const cells = new Uint8Array(ow * oh).fill(1);
@@ -38,11 +54,11 @@ export function buildOccupancy(tiles: Tile[], W: number, H: number): Occ {
     cells[y * ow + x] = v;
   };
   for (const t of tiles) {
-    const ox = 2 * t.x + 1;
-    const oy = 2 * t.y + 1;
+    const ox = 2 * t.position.x + 1;
+    const oy = 2 * t.position.y + 1;
     set(ox, oy, 0); // floor
-    if (!t.walls.e && t.x < W - 1) set(ox + 1, oy, 0);
-    if (!t.walls.s && t.y < H - 1) set(ox, oy + 1, 0);
+    if (!t.walls[Direction.East] && t.position.x < W - 1) set(ox + 1, oy, 0);
+    if (!t.walls[Direction.South] && t.position.y < H - 1) set(ox, oy + 1, 0);
   }
   return { w: ow, h: oh, cells };
 }
@@ -52,44 +68,11 @@ export function cellCenter(cx: number, cy: number): { x: number; y: number } {
   return { x: 2 * cx + 1.5, y: 2 * cy + 1.5 };
 }
 
-/** North faces -y. Angles: N=-pi/2, E=0, S=pi/2, W=pi. */
-export function facingToAngle(dir: Dir): number {
-  return [-Math.PI / 2, 0, Math.PI / 2, Math.PI][dir];
-}
-
-export function makeBrick(): Tex {
-  const w = 64;
-  const h = 64;
-  const data = new Uint8ClampedArray(w * h * 3);
-  const brickH = 16;
-  const brickW = 32;
-  for (let y = 0; y < h; y++) {
-    const row = Math.floor(y / brickH);
-    const offset = row % 2 ? brickW / 2 : 0;
-    for (let x = 0; x < w; x++) {
-      const mortar =
-        y % brickH === 0 || y % brickH === brickH - 1 || (x + offset) % brickW === 0;
-      const jitter = ((x * 13 + y * 7) % 11) - 5;
-      let r: number, g: number, b: number;
-      if (mortar) {
-        r = 42; g = 40; b = 48;
-      } else {
-        r = 96 + jitter; g = 70 + jitter; b = 78 + jitter;
-      }
-      const i = (y * w + x) * 3;
-      data[i] = r; data[i + 1] = g; data[i + 2] = b;
-    }
-  }
-  return { w, h, data };
-}
-
 /**
  * Cast the whole scene into `img` and return the per-column wall distance
- * (z-buffer) so sprites can be depth-tested afterward.
+ * (z-buffer) so sprites can be depth-tested afterward. Ceiling is a dark
+ * gradient; the floor is texture-cast when art is present, else a gradient.
  */
-// One floor texture repeat spans this many occupancy units (2 = one maze cell).
-const FLOOR_TILE = 2;
-
 export function renderScene(
   img: ImageData,
   occ: Occ,
@@ -108,8 +91,6 @@ export function renderScene(
   const planeY = dirX * FOV;
   const half = H / 2;
 
-  // Ceiling stays a dark gradient; the floor is texture-cast when art is present,
-  // else it falls back to the original gradient.
   for (let y = 0; y < H; y++) {
     const isFloor = y >= half;
     if (isFloor && floorTex) {
@@ -123,8 +104,10 @@ export function renderScene(
       let fy = cam.y + rowDist * rayY0;
       const fog = Math.max(0.15, 1 - rowDist / 12);
       for (let x = 0; x < W; x++) {
-        let u = fx / FLOOR_TILE; u -= Math.floor(u);
-        let v = fy / FLOOR_TILE; v -= Math.floor(v);
+        let u = fx / FLOOR_TILE;
+        u -= Math.floor(u);
+        let v = fy / FLOOR_TILE;
+        v -= Math.floor(v);
         const tx = Math.min(floorTex.w - 1, (u * floorTex.w) | 0);
         const ty = Math.min(floorTex.h - 1, (v * floorTex.h) | 0);
         const ti = (ty * floorTex.w + tx) * 3;
@@ -142,7 +125,10 @@ export function renderScene(
       const shade = Math.floor(base + t * 22);
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
-        buf[i] = shade; buf[i + 1] = shade - 4; buf[i + 2] = shade + 6; buf[i + 3] = 255;
+        buf[i] = shade;
+        buf[i + 1] = shade - 4;
+        buf[i + 2] = shade + 6;
+        buf[i + 3] = 255;
       }
     }
   }
@@ -158,19 +144,39 @@ export function renderScene(
     const deltaY = Math.abs(1 / rayY);
 
     let stepX: number, stepY: number, sideDistX: number, sideDistY: number;
-    if (rayX < 0) { stepX = -1; sideDistX = (cam.x - mapX) * deltaX; }
-    else { stepX = 1; sideDistX = (mapX + 1 - cam.x) * deltaX; }
-    if (rayY < 0) { stepY = -1; sideDistY = (cam.y - mapY) * deltaY; }
-    else { stepY = 1; sideDistY = (mapY + 1 - cam.y) * deltaY; }
+    if (rayX < 0) {
+      stepX = -1;
+      sideDistX = (cam.x - mapX) * deltaX;
+    } else {
+      stepX = 1;
+      sideDistX = (mapX + 1 - cam.x) * deltaX;
+    }
+    if (rayY < 0) {
+      stepY = -1;
+      sideDistY = (cam.y - mapY) * deltaY;
+    } else {
+      stepY = 1;
+      sideDistY = (mapY + 1 - cam.y) * deltaY;
+    }
 
     let side = 0;
     let hit = false;
     let dist = MAX_DIST;
     for (let steps = 0; steps < 128; steps++) {
-      if (sideDistX < sideDistY) { sideDistX += deltaX; mapX += stepX; side = 0; }
-      else { sideDistY += deltaY; mapY += stepY; side = 1; }
+      if (sideDistX < sideDistY) {
+        sideDistX += deltaX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        sideDistY += deltaY;
+        mapY += stepY;
+        side = 1;
+      }
       if (mapX < 0 || mapY < 0 || mapX >= occ.w || mapY >= occ.h) break;
-      if (occ.cells[mapY * occ.w + mapX] === 1) { hit = true; break; }
+      if (occ.cells[mapY * occ.w + mapX] === 1) {
+        hit = true;
+        break;
+      }
     }
     if (hit) {
       dist = side === 0 ? sideDistX - deltaX : sideDistY - deltaY;
