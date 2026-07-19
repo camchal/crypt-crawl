@@ -1,0 +1,44 @@
+name: security
+
+# Secret scan (gitleaks), SAST (semgrep), and dependency audit (npm) on every push.
+# workflow_dispatch allows manual runs.
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: gitleaks (secret scan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast:
+    name: semgrep (SAST)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: semgrep scan
+        run: semgrep scan --config p/default --config p/typescript --config p/react --config p/secrets --error
+
+  sca:
+    name: dependency audit (npm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install (all workspaces)
+        run: npm ci
+      - name: npm audit (fails on High/Critical)
+        run: npm audit --audit-level=high

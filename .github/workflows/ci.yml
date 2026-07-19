@@ -1,0 +1,35 @@
+name: ci
+
+# Install, type-check both workspaces, and build the client on every push and on
+# PRs into main. Any failure fails the build.
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: build & typecheck (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install (all workspaces)
+        run: npm ci
+
+      - name: Type-check server
+        run: npx tsc -p server/tsconfig.json --noEmit
+
+      - name: Type-check client
+        run: npx tsc -p client/tsconfig.json --noEmit
+
+      - name: Build client
+        run: npm run build --workspace=client
