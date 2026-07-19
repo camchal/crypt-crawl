@@ -11,8 +11,7 @@ flowchart LR
   P0["Phase 0 — Foundation<br/>(orchestrator)"] --> P1
   subgraph P1["Phase 1 — Parallel build (isolated worktrees)"]
     A["Agent: server<br/>domain·app·infra·security"]
-    B["Agent: client-core<br/>net·state·render"]
-    C["Agent: client-ui<br/>components·mobile"]
+    B["Agent: client<br/>net·state·render·ui·mobile"]
   end
   P1 --> P2["Phase 2 — Integration<br/>(orchestrator)<br/>wire · typecheck · verify · PR"]
 ```
@@ -30,12 +29,12 @@ flowchart LR
 
 | Agent | Owns | Depends on |
 |-------|------|-----------|
-| `server` | `server/src/{domain,application,infrastructure,security}` | `shared` |
-| `client-core` | `client/src/{net,state,render}` | `shared` |
-| `client-ui` | `client/src/{ui,styles}` , `client/index.html` | `shared`, `state/store.types` seam |
+| `server` | `server/src/{domain,application,infrastructure,security}` + `index.ts` | `shared` |
+| `client` | `client/src/{net,state,render,ui}` + `index.html` | `shared` |
 
-Cross-agent seams are pre-defined interfaces (e.g. the client store shape), so
-`client-ui` can build against a stable contract while `client-core` implements it.
+The two halves are cut along the package boundary: both depend only on the frozen
+`shared` protocol, touch disjoint directories, and therefore merge without
+conflict. Each half is internally layered (see §3, §8 of the architecture).
 
 ## Rules for every agent
 
