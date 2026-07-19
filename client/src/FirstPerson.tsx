@@ -14,6 +14,7 @@ import {
   type Occ,
   type Tex,
 } from "./raycast.js";
+import { loadSprite, loadWallTex } from "./textures.js";
 
 const CSS_W = RENDER_W * 2;
 const CSS_H = RENDER_H * 2;
@@ -29,6 +30,8 @@ export function FirstPerson({ state, youId }: { state: GameState; youId: string 
   const occRef = useRef<Occ | null>(null);
   const occKeyRef = useRef<string>(""); // rebuild occupancy when floor or maze changes
   const texRef = useRef<Tex | null>(null);
+  const floorTexRef = useRef<Tex | null>(null);
+  const heroRef = useRef<HTMLCanvasElement | null>(null);
   const offRef = useRef<{ ctx: CanvasRenderingContext2D; img: ImageData } | null>(null);
 
   useEffect(() => {
@@ -38,6 +41,17 @@ export function FirstPerson({ state, youId }: { state: GameState; youId: string 
     const offctx = off.getContext("2d")!;
     offRef.current = { ctx: offctx, img: offctx.createImageData(RENDER_W, RENDER_H) };
     texRef.current = makeBrick();
+    // Swap in generated wall art once it loads; silently keeps the procedural
+    // brick if the file isn't there yet (so the app works before art is generated).
+    loadWallTex("/textures/wall.png").then((t) => {
+      if (t) texRef.current = t;
+    });
+    loadWallTex("/textures/floor.png").then((t) => {
+      if (t) floorTexRef.current = t;
+    });
+    loadSprite("/textures/hero.png").then((c) => {
+      if (c) heroRef.current = c;
+    });
 
     let raf = 0;
     const loop = () => {
@@ -78,14 +92,14 @@ export function FirstPerson({ state, youId }: { state: GameState; youId: string 
     while (da < -Math.PI) da += 2 * Math.PI;
     cam.angle += da * 0.25;
 
-    const z = renderScene(off.img, occ, cam, tex);
+    const z = renderScene(off.img, occ, cam, tex, floorTexRef.current);
     off.ctx.putImageData(off.img, 0, 0);
 
     const ctx = canvas.getContext("2d")!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(off.ctx.canvas, 0, 0, CSS_W, CSS_H);
 
-    drawPlayers(ctx, st, cam, z, me.id, me.floor);
+    drawPlayers(ctx, st, cam, z, me.id, me.floor, heroRef.current);
     drawCoordPlaque(ctx, z, coordLabel(me.pos.x, me.pos.y));
     drawHud(ctx, `F${me.floor + 1}`, coordLabel(me.pos.x, me.pos.y), DIR_LABELS[me.facing]);
   }
@@ -107,7 +121,8 @@ function drawPlayers(
   cam: Cam,
   z: Float32Array,
   meId: string,
-  meFloor: number
+  meFloor: number,
+  hero: HTMLCanvasElement | null
 ) {
   const others = st.players
     .map((p, i) => ({ p, color: COLORS[i % COLORS.length] }))
@@ -124,31 +139,47 @@ function drawPlayers(
     const h = Math.min(CSS_H * 1.5, CSS_H / proj.depth);
     const x = proj.screenXFrac * CSS_W;
     const feet = CSS_H / 2 + h / 2;
-    const bodyH = h * 0.55;
-    const bodyW = bodyH * 0.4;
-    const headR = bodyW * 0.55;
 
+    // Colored ground marker so players stay distinguishable behind the shared sprite.
+    ctx.save();
     ctx.fillStyle = color;
-    ctx.strokeStyle = "rgba(0,0,0,0.5)";
-    ctx.lineWidth = Math.max(1, h * 0.01);
-    // body
+    ctx.globalAlpha = 0.55;
     ctx.beginPath();
-    ctx.roundRect(x - bodyW / 2, feet - bodyH, bodyW, bodyH, bodyW * 0.3);
+    ctx.ellipse(x, feet, h * 0.12, h * 0.04, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-    // head
-    ctx.beginPath();
-    ctx.arc(x, feet - bodyH - headR * 0.6, headR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // name
+    ctx.restore();
+
+    if (hero) {
+      const spriteH = h;
+      const spriteW = spriteH * (hero.width / hero.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(hero, x - spriteW / 2, feet - spriteH, spriteW, spriteH);
+    } else {
+      const bodyH = h * 0.55;
+      const bodyW = bodyH * 0.4;
+      const headR = bodyW * 0.55;
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "rgba(0,0,0,0.5)";
+      ctx.lineWidth = Math.max(1, h * 0.01);
+      ctx.beginPath();
+      ctx.roundRect(x - bodyW / 2, feet - bodyH, bodyW, bodyH, bodyW * 0.3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, feet - bodyH - headR * 0.6, headR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // name — just above the figure's head
+    const nameY = feet - h * 0.92;
     const fs = Math.max(9, Math.min(20, h * 0.09));
     ctx.font = `${fs}px system-ui`;
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,0.6)";
-    ctx.fillText(p.name, x + 1, feet - bodyH - headR * 1.6 + 1);
+    ctx.fillText(p.name, x + 1, nameY + 1);
     ctx.fillStyle = "#eee";
-    ctx.fillText(p.name, x, feet - bodyH - headR * 1.6);
+    ctx.fillText(p.name, x, nameY);
   }
 }
 

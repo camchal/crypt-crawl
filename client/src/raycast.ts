@@ -87,7 +87,16 @@ export function makeBrick(): Tex {
  * Cast the whole scene into `img` and return the per-column wall distance
  * (z-buffer) so sprites can be depth-tested afterward.
  */
-export function renderScene(img: ImageData, occ: Occ, cam: Cam, tex: Tex): Float32Array {
+// One floor texture repeat spans this many occupancy units (2 = one maze cell).
+const FLOOR_TILE = 2;
+
+export function renderScene(
+  img: ImageData,
+  occ: Occ,
+  cam: Cam,
+  tex: Tex,
+  floorTex?: Tex | null
+): Float32Array {
   const W = RENDER_W;
   const H = RENDER_H;
   const buf = img.data;
@@ -97,16 +106,44 @@ export function renderScene(img: ImageData, occ: Occ, cam: Cam, tex: Tex): Float
   const dirY = Math.sin(cam.angle);
   const planeX = -dirY * FOV;
   const planeY = dirX * FOV;
+  const half = H / 2;
 
-  // Ceiling + floor as vertical gradients.
+  // Ceiling stays a dark gradient; the floor is texture-cast when art is present,
+  // else it falls back to the original gradient.
   for (let y = 0; y < H; y++) {
-    const isFloor = y >= H / 2;
-    const t = isFloor ? (y - H / 2) / (H / 2) : y / (H / 2);
-    const base = isFloor ? 30 : 16;
-    const shade = Math.floor(base + t * 22);
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      buf[i] = shade; buf[i + 1] = shade - 4; buf[i + 2] = shade + 6; buf[i + 3] = 255;
+    const isFloor = y >= half;
+    if (isFloor && floorTex) {
+      const p = y - half; // rows below the horizon
+      const rowDist = half / p; // camera height = half
+      const rayX0 = dirX - planeX;
+      const rayY0 = dirY - planeY;
+      const stepX = (rowDist * 2 * planeX) / W; // (rayX1 - rayX0) = 2*planeX
+      const stepY = (rowDist * 2 * planeY) / W;
+      let fx = cam.x + rowDist * rayX0;
+      let fy = cam.y + rowDist * rayY0;
+      const fog = Math.max(0.15, 1 - rowDist / 12);
+      for (let x = 0; x < W; x++) {
+        let u = fx / FLOOR_TILE; u -= Math.floor(u);
+        let v = fy / FLOOR_TILE; v -= Math.floor(v);
+        const tx = Math.min(floorTex.w - 1, (u * floorTex.w) | 0);
+        const ty = Math.min(floorTex.h - 1, (v * floorTex.h) | 0);
+        const ti = (ty * floorTex.w + tx) * 3;
+        const i = (y * W + x) * 4;
+        buf[i] = floorTex.data[ti] * fog;
+        buf[i + 1] = floorTex.data[ti + 1] * fog;
+        buf[i + 2] = floorTex.data[ti + 2] * fog;
+        buf[i + 3] = 255;
+        fx += stepX;
+        fy += stepY;
+      }
+    } else {
+      const t = isFloor ? (y - half) / half : y / half;
+      const base = isFloor ? 30 : 16;
+      const shade = Math.floor(base + t * 22);
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        buf[i] = shade; buf[i + 1] = shade - 4; buf[i + 2] = shade + 6; buf[i + 3] = 255;
+      }
     }
   }
 

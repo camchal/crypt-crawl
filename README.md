@@ -44,6 +44,24 @@ npm run dev:server
 npm run dev:client
 ```
 
+## Art
+
+The 90s VGA survival-horror look ("DOS blood") comes from generating textures with
+the OpenAI Images API and forcing them into a fixed low-color palette.
+
+```bash
+cp .env.example .env   # add your OPENAI_API_KEY (gitignored)
+npm run gen:art        # generate 1024px into art/raw/ (gitignored), then bake the
+                       # small committed assets in client/public/textures/
+npm run bake:art       # re-bake from art/raw/ without re-calling the API
+```
+
+`client/src/palette.ts` defines the palette + quantizer; `scripts/bake-art.mjs`
+downscales the raw generations into the tiny assets we ship (~KB each); the client
+(`textures.ts`, `raycast.ts` floor-casting, `FirstPerson.tsx` billboards) loads
+them at runtime and falls back to procedural textures when none are present — so
+the game runs with or without generated art.
+
 ## Controls
 
 - Up / W — step forward, Down / S — step back (costs 1 of your 4 steps)
