@@ -49,6 +49,8 @@ export function useGame(): UseGame {
       onError: (code, message) => setState((s) => withError(s, code, message)),
     });
     socketRef.current = socket;
+    // Connect up front so the entry screen is reachable; create/join reuse it.
+    void socket.connect().catch(() => {});
     return () => {
       socket.close();
       socketRef.current = null;

@@ -54,6 +54,8 @@ export class GameSocket {
   /** Remembered so a dropped connection can silently re-join the same room. */
   private lastJoin: { code: string; name: string } | null = null;
   private closedByUs = false;
+  /** In-flight connect, so concurrent callers share one socket. */
+  private connecting: Promise<void> | null = null;
 
   constructor(handlers: GameSocketHandlers = {}) {
     this.handlers = handlers;
@@ -91,9 +93,16 @@ export class GameSocket {
     return this.csrfToken;
   }
 
-  /** Open the transport. Resolves once the socket is open (or rejects on error). */
-  private connect(): Promise<void> {
-    return new Promise((resolve, reject) => {
+  /**
+   * Open the transport (idempotent). Resolves once the socket is open. Safe to
+   * call eagerly on mount and again from create/join — an already-open or
+   * in-flight socket is reused rather than reopened.
+   */
+  connect(): Promise<void> {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) return Promise.resolve();
+    if (this.connecting) return this.connecting;
+
+    const promise = new Promise<void>((resolve, reject) => {
       this.closedByUs = false;
       this.handlers.onStatus?.(ConnectionStatus.Connecting);
       let ws: WebSocket;
@@ -117,6 +126,11 @@ export class GameSocket {
         this.reconnect();
       };
     });
+    this.connecting = promise;
+    promise.catch(() => {}).finally(() => {
+      if (this.connecting === promise) this.connecting = null;
+    });
+    return promise;
   }
 
   private reconnect(): void {
