@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crypt Crawl — v2 Architecture</title>
+    <style>
+      :root {
+        --bg: #0d0a08; --panel: #17110c; --line: #3a2c20; --ink: #e8d8b0;
+        --muted: #998877; --accent: #d98a3a; --blood: #d13a2a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        font-family: Georgia, "Times New Roman", serif; line-height: 1.6;
+      }
+      main { max-width: 940px; margin: 0 auto; padding: 40px 24px 96px; }
+      h1, h2, h3 { font-family: "Pirata One", Georgia, serif; letter-spacing: 1px; color: var(--accent); }
+      h1 { font-size: 42px; margin: 0 0 4px; }
+      h2 { font-size: 28px; margin: 44px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+      h3 { font-size: 20px; color: var(--ink); }
+      .sub { color: var(--muted); margin: 0 0 8px; font-style: italic; }
+      a { color: var(--accent); }
+      code { background: #241a12; padding: 1px 5px; border-radius: 4px; color: #e0b98a; font-size: 0.92em; }
+      pre.mermaid {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+        padding: 16px; margin: 18px 0; text-align: center; overflow-x: auto;
+      }
+      table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+      th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+      th { background: #241a12; color: var(--accent); }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 14px 0; }
+      .tag { display: inline-block; background: var(--blood); color: #1a1008; border-radius: 5px; padding: 1px 8px; font-family: sans-serif; font-size: 12px; }
+      footer { color: var(--muted); border-top: 1px solid var(--line); margin-top: 48px; padding-top: 12px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Crypt Crawl — v2 Architecture</h1>
+      <p class="sub">Rearchitecting the v1.0.0 baseline for AI, items, portals, interaction, mobile — and security at every step.</p>
+
+      <div class="card">
+        <span class="tag">principles</span>
+        <ul>
+          <li><b>Server-authoritative</b> — the client sends intents, renders snapshots, trusts nothing.</li>
+          <li><b>No god object</b> — state decomposed into Party / Dungeon / TurnOrder / DreadMeter / HauntDirector; the snapshot is a composed DTO.</li>
+          <li><b>Contracts first</b> — <code>@crypt-crawl/shared</code>: pure types, <code>as const</code> enums, constants, wire protocol, zod schemas.</li>
+          <li><b>No magic strings/numbers</b>; <b>extensible</b> via a <code>GameCommand</code> union + handler registry.</li>
+        </ul>
+      </div>
+
+      <h2>1. Containers</h2>
+      <pre class="mermaid">
+flowchart LR
+  subgraph Browser["Client (Vite + React)"]
+    UI["ui/ (React, responsive + touch)"]
+    Store["state/ (reducer + selectors)"]
+    Render["render/ (raycaster, sprites)"]
+    Net["net/ (GameSocket)"]
+  end
+  Shared["@crypt-crawl/shared\ntypes · enums · protocol · zod"]
+  subgraph Server["Server (Node + ws)"]
+    Gate["infrastructure/ (Gateway)"]
+    Sec["security/"]
+    App["application/"]
+    Dom["domain/"]
+  end
+  UI --> Store --> Net
+  Render --> Store
+  Net <-->|JSON messages| Gate
+  Gate --> Sec --> App --> Dom
+  Net -. depends .-> Shared
+  Store -. depends .-> Shared
+  Gate -. depends .-> Shared
+  Dom -. depends .-> Shared
+      </pre>
+
+      <h2>2. Server layers</h2>
+      <p>Dependency rule: <b>domain depends only on <code>shared</code></b>; application on domain; infrastructure/security wire it at the composition root.</p>
+      <pre class="mermaid">
+flowchart TB
+  WSG[WebSocketGateway] --> V[zod validate] --> C[csrf/origin] --> R[rate limit] --> Z[authorize turn+membership] --> MS[MatchService]
+  MS --> M[Match aggregate]
+  M --> P[Party] & D[Dungeon] & T[TurnOrder] & DR[DreadMeter] & H[HauntDirector]
+  M --> CR[CommandRouter]
+  CR --> AI[AiController → Pathfinder]
+  MS --> Store[InMemoryMatchStore]
+  MS --> S[session HMAC]
+      </pre>
+
+      <h2>3. Domain model</h2>
+      <pre class="mermaid">
+classDiagram
+  class Match { +apply(playerId, GameCommand) +snapshot() MatchSnapshot }
+  class Party
+  class Dungeon
+  class TurnOrder
+  class DreadMeter
+  class HauntDirector
+  class CommandRouter
+  class AiController
+  class Pathfinder
+  Match *-- Party
+  Match *-- Dungeon
+  Match *-- TurnOrder
+  Match *-- DreadMeter
+  Match *-- HauntDirector
+  Match --> CommandRouter
+  CommandRouter --> AiController
+  AiController --> Pathfinder
+  Pathfinder --> Dungeon
+      </pre>
+
+      <h2>4. A turn, end to end</h2>
+      <pre class="mermaid">
+sequenceDiagram
+  participant C as Client
+  participant Sec as Security
+  participant M as MatchService
+  participant D as Domain
+  C->>Sec: command {move: forward}
+  Sec->>Sec: size cap · zod · rate limit · session · authorize(turn owner)
+  Sec-->>C: Error(forbidden/rate_limited) on failure
+  Sec->>M: ValidatedCommand + PlayerId
+  M->>D: match.apply()
+  D->>D: movement · dread · haunt · win checks
+  D-->>M: events + snapshot
+  M-->>C: Snapshot (broadcast) + Private (owner)
+  M->>D: next seat AI? AiController.takeTurn()
+      </pre>
+
+      <h2>5. Security — defense in depth</h2>
+      <pre class="mermaid">
+flowchart LR
+  A[Origin allow-list] --> B[CSRF token] --> C[size cap] --> D[zod validate] --> E[rate limit] --> F[signed session] --> G[authorize] --> H[authoritative domain]
+      </pre>
+      <h3>OWASP Top 10 (2021)</h3>
+      <table>
+        <tr><th>#</th><th>Category</th><th>Control</th></tr>
+        <tr><td>A01</td><td>Broken Access Control</td><td>Server-authoritative; <code>authorize()</code> checks membership + turn ownership.</td></tr>
+        <tr><td>A02</td><td>Cryptographic Failures</td><td>HMAC-SHA256 signed, TTL-boxed session/CSRF tokens; no client secrets; wss in prod.</td></tr>
+        <tr><td>A03</td><td>Injection</td><td>Strict zod schemas on every inbound frame; bounded fields; no eval.</td></tr>
+        <tr><td>A04</td><td>Insecure Design</td><td>Intent protocol, command allow-list, rate limits, threat model.</td></tr>
+        <tr><td>A05</td><td>Misconfiguration</td><td>Origin allow-list on upgrade; security headers; coded, non-verbose errors.</td></tr>
+        <tr><td>A06</td><td>Vulnerable Components</td><td>Dependabot + npm audit CI gate; SHA-pinned actions.</td></tr>
+        <tr><td>A07</td><td>Auth Failures</td><td>Per-player signed session token; token-based reconnect.</td></tr>
+        <tr><td>A08</td><td>Data Integrity</td><td>SHA-pinned actions, gitleaks; server-only snapshots; versioned protocol.</td></tr>
+        <tr><td>A09</td><td>Logging/Monitoring</td><td>Structured security-event logs, no PII/token leakage.</td></tr>
+        <tr><td>A10</td><td>SSRF</td><td>No server-side fetch of user input (documented rule).</td></tr>
+      </table>
+      <p><b>CSWSH:</b> WebSockets ignore same-origin/CORS, so we defend cross-site hijacking with an <b>Origin allow-list on upgrade</b> + a <b>same-origin CSRF handshake token</b> (double-submit) required in create/join.</p>
+
+      <h2>6. Extensibility &amp; workflow</h2>
+      <p>New action = one <code>CommandType</code> member + a zod case + a handler in the <code>CommandRouter</code> registry. Items, portals, interaction, and AI all ride this seam.</p>
+      <pre class="mermaid">
+flowchart LR
+  P0["Phase 0 Foundation (done)"] --> P1
+  subgraph P1["Phase 1 parallel (worktrees)"]
+    S1[server]
+    S2[client-core]
+    S3[client-ui]
+  end
+  P1 --> P2["Phase 2 integrate · verify · v2 PR"]
+      </pre>
+
+      <footer>
+        Crypt Crawl · generated for the v2 rearchitecture · see
+        <code>docs/architecture.md</code>, <code>docs/security.md</code>, <code>docs/workflow.md</code>.
+        Diagrams render via the Mermaid CDN (needs internet); the <code>.md</code> files render offline on GitHub.
+      </footer>
+    </main>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "dark", themeVariables: { fontFamily: "Georgia, serif" } });
+    </script>
+  </body>
+</html>
