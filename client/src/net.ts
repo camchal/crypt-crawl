@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, GameState, PrivateState, ServerMessage } from "@crypt-crawl/shared";
 
-const WS_URL = `ws://${location.hostname}:8787`;
+// Match the page's protocol: wss:// when served over HTTPS, ws:// for local dev.
+const WS_PROTO = location.protocol === "https:" ? "wss:" : "ws:";
+const WS_URL = `${WS_PROTO}//${location.hostname}:8787`;
 
 export interface Game {
   connected: boolean;

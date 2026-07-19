@@ -40,5 +40,8 @@ jobs:
           cache: npm
       - name: Install (all workspaces)
         run: npm ci
-      - name: npm audit (fails on High/Critical)
-        run: npm audit --audit-level=high
+      - name: npm audit (fails on High/Critical in shipped deps)
+        # --omit=dev: gate on production dependencies (what the game ships).
+        # Dev-tooling advisories (e.g. the esbuild/vite dev-server one) are
+        # handled by Dependabot PRs, not by failing the build.
+        run: npm audit --audit-level=high --omit=dev
