@@ -1,12 +1,15 @@
 :root {
-  --bg: #0d0b12;
-  --panel: #171320;
-  --panel-2: #201a2e;
-  --ink: #e8e2f0;
-  --muted: #8a8199;
-  --accent: #8b5cf6;
-  --danger: #e05d5d;
-  --fog: #100d17;
+  /* "DOS blood" warm VGA crypt palette (shared with the in-game art). */
+  --bg: #0d0a08;
+  --panel: #17110c;
+  --panel-2: #241a12;
+  --ink: #e8d8b0;
+  --muted: #998877;
+  --accent: #b5642a;
+  --accent-2: #d98a3a;
+  --danger: #d13a2a;
+  --fog: #0d0a08;
+  --line: #3a2c20;
 }
 
 * { box-sizing: border-box; }
@@ -26,7 +29,7 @@ body {
 }
 .card {
   background: var(--panel);
-  border: 1px solid #2a2338;
+  border: 1px solid var(--line);
   border-radius: 14px;
   padding: 32px;
   width: 340px;
@@ -34,13 +37,13 @@ body {
   flex-direction: column;
   gap: 12px;
   text-align: center;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
 h1 { margin: 0; letter-spacing: 2px; }
 .tagline { color: var(--muted); margin: 0 0 8px; font-size: 14px; }
 .field {
   background: var(--panel-2);
-  border: 1px solid #322a44;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px;
   color: var(--ink);
@@ -49,16 +52,17 @@ h1 { margin: 0; letter-spacing: 2px; }
 .field:focus { outline: 1px solid var(--accent); }
 .btn {
   background: var(--accent);
-  color: white;
+  color: #1a1008;
   border: none;
   border-radius: 8px;
   padding: 12px;
   font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
   transition: filter 0.1s;
 }
 .btn:hover:not(:disabled) { filter: brightness(1.15); }
-.btn:disabled { background: #3a3448; color: var(--muted); cursor: not-allowed; }
+.btn:disabled { background: #2a2018; color: var(--muted); cursor: not-allowed; font-weight: 400; }
 .btn.sm { padding: 10px; font-size: 18px; }
 .divider { color: var(--muted); font-size: 13px; }
 .error { color: var(--danger); font-size: 13px; margin: 4px 0 0; }
@@ -74,7 +78,7 @@ h1 { margin: 0; letter-spacing: 2px; }
 .game { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
 .sidebar {
   background: var(--panel);
-  border-right: 1px solid #2a2338;
+  border-right: 1px solid var(--line);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -93,17 +97,18 @@ h1 { margin: 0; letter-spacing: 2px; }
 /* ---- Dread ---- */
 .dread-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; letter-spacing: 1px; }
 .dread-track { height: 10px; background: var(--panel-2); border-radius: 6px; overflow: hidden; }
-.dread-fill { height: 100%; background: linear-gradient(90deg, #6b3fa0, var(--danger)); transition: width 0.3s; }
+.dread-fill { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--danger)); transition: width 0.3s; }
 
 /* ---- Objective ---- */
 .objective { border-radius: 8px; padding: 12px; font-size: 13px; }
 .objective p { margin: 6px 0 0; color: var(--ink); }
-.role-survivor { background: #16321f; border: 1px solid #2a6b3f; }
-.role-traitor { background: #331616; border: 1px solid #6b2a2a; }
+.role-survivor { background: #1e2412; border: 1px solid #4a5a2a; }
+.role-survivor strong { color: #9aab5a; }
+.role-traitor { background: #2a1410; border: 1px solid #6a1414; }
 .role-traitor strong { color: var(--danger); }
 
 .turn { background: var(--panel-2); border-radius: 8px; padding: 10px; text-align: center; font-size: 14px; }
-.turn.ended { color: var(--accent); font-weight: bold; }
+.turn.ended { color: var(--accent-2); font-weight: bold; }
 
 /* ---- Controls ---- */
 .controls { display: flex; flex-direction: column; gap: 8px; }
@@ -119,7 +124,7 @@ h1 { margin: 0; letter-spacing: 2px; }
 .dpad .bk { grid-column: 2; grid-row: 2; }
 .dpad .tr { grid-column: 3; grid-row: 2; }
 .hint { color: var(--muted); font-size: 12px; text-align: center; margin: 0; }
-.btn.stairs { background: #b98a2e; }
+.btn.stairs { background: var(--accent-2); }
 
 /* ---- First-person viewport ---- */
 .viewport {
@@ -128,17 +133,17 @@ h1 { margin: 0; letter-spacing: 2px; }
   aspect-ratio: 3 / 2;
   height: auto;
   border-radius: 10px;
-  border: 1px solid #2a2338;
-  background: #060409;
+  border: 1px solid var(--line);
+  background: var(--fog);
   image-rendering: pixelated;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
 }
 
 /* ---- Automap ---- */
 .maplabel { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
 .automap {
-  background: #0b0910;
-  border: 1px solid #2a2338;
+  background: #120d0a;
+  border: 1px solid var(--line);
   border-radius: 8px;
   align-self: center;
 }
@@ -154,7 +159,7 @@ h1 { margin: 0; letter-spacing: 2px; }
 .log {
   width: min(78vh, 760px);
   background: var(--panel);
-  border: 1px solid #2a2338;
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px;
   font-size: 13px;

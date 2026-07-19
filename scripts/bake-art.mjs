@@ -14,12 +14,26 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RAW = join(ROOT, "art", "raw");
 const OUT = join(ROOT, "client", "public", "textures");
 
-// name -> shipped size + whether to keep alpha (characters) or force opaque (tiles).
+// name -> shipped spec. Tiles: fixed w/h. Sprites: crop to the opaque figure
+// (so it isn't floating on empty pixels), then fit to height h with derived width.
 const TARGETS = {
   wall: { w: 64, h: 64, alpha: false },
   floor: { w: 64, h: 64, alpha: false },
-  hero: { w: 64, h: 96, alpha: true },
+  hero: { h: 96, alpha: true, crop: true },
 };
+
+// Tight bounding box of pixels with meaningful alpha (RGBA sources only).
+function opaqueBBox(im, thresh = 128) {
+  let minx = im.w, miny = im.h, maxx = -1, maxy = -1;
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) {
+    if (im.data[(y * im.w + x) * im.ch + 3] > thresh) {
+      if (x < minx) minx = x; if (x > maxx) maxx = x;
+      if (y < miny) miny = y; if (y > maxy) maxy = y;
+    }
+  }
+  if (maxx < 0) return { sx: 0, sy: 0, sw: im.w, sh: im.h };
+  return { sx: minx, sy: miny, sw: maxx - minx + 1, sh: maxy - miny + 1 };
+}
 
 function decodePNG(buf) {
   let p = 8, w = 0, h = 0, ch = 4;
@@ -54,21 +68,22 @@ function decodePNG(buf) {
   return { w, h, ch, data: out };
 }
 
-// Box-average downscale to w x h RGBA.
-function downscale(im, w, h) {
+// Box-average downscale of source rect r to w x h RGBA.
+function downscale(im, w, h, rect) {
+  const r = rect || { sx: 0, sy: 0, sw: im.w, sh: im.h };
   const dst = new Uint8ClampedArray(w * h * 4);
   for (let ty = 0; ty < h; ty++) {
-    const sy0 = Math.floor((ty * im.h) / h), sy1 = Math.max(sy0 + 1, Math.floor(((ty + 1) * im.h) / h));
+    const sy0 = r.sy + Math.floor((ty * r.sh) / h), sy1 = Math.max(sy0 + 1, r.sy + Math.floor(((ty + 1) * r.sh) / h));
     for (let tx = 0; tx < w; tx++) {
-      const sx0 = Math.floor((tx * im.w) / w), sx1 = Math.max(sx0 + 1, Math.floor(((tx + 1) * im.w) / w));
-      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      const sx0 = r.sx + Math.floor((tx * r.sw) / w), sx1 = Math.max(sx0 + 1, r.sx + Math.floor(((tx + 1) * r.sw) / w));
+      let rr = 0, g = 0, b = 0, a = 0, n = 0;
       for (let sy = sy0; sy < sy1; sy++) for (let sx = sx0; sx < sx1; sx++) {
         const si = (sy * im.w + sx) * im.ch;
-        r += im.data[si]; g += im.data[si + 1]; b += im.data[si + 2];
+        rr += im.data[si]; g += im.data[si + 1]; b += im.data[si + 2];
         a += im.ch === 4 ? im.data[si + 3] : 255; n++;
       }
       const di = (ty * w + tx) * 4;
-      dst[di] = r / n; dst[di + 1] = g / n; dst[di + 2] = b / n; dst[di + 3] = a / n;
+      dst[di] = rr / n; dst[di + 1] = g / n; dst[di + 2] = b / n; dst[di + 3] = a / n;
     }
   }
   return dst;
@@ -89,12 +104,15 @@ for (const [name, t] of Object.entries(TARGETS)) {
   let im;
   try { im = decodePNG(readFileSync(src)); }
   catch { console.log(`• ${name}: no raw at ${src} — skipped`); continue; }
-  const rgba = downscale(im, t.w, t.h);
+  const rect = t.crop && im.ch === 4 ? opaqueBBox(im) : { sx: 0, sy: 0, sw: im.w, sh: im.h };
+  const h = t.h;
+  const w = t.w ?? Math.max(1, Math.round((h * rect.sw) / rect.sh));
+  const rgba = downscale(im, w, h, rect);
   if (!t.alpha) for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
   else for (let i = 3; i < rgba.length; i += 4) rgba[i] = rgba[i] < 128 ? 0 : 255; // crisp sprite edges
   quantizeRGBA(rgba);
-  writeFileSync(join(OUT, `${name}.png`), encodePNG(t.w, t.h, rgba));
-  console.log(`• ${name}: ${im.w}x${im.h} -> ${t.w}x${t.h} baked`);
+  writeFileSync(join(OUT, `${name}.png`), encodePNG(w, h, rgba));
+  console.log(`• ${name}: ${im.w}x${im.h} -> ${w}x${h} baked`);
   ok++;
 }
 console.log(ok ? `baked ${ok} asset(s) into client/public/textures/` : "nothing baked — run `npm run gen:art` first");

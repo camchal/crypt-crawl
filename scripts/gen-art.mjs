@@ -34,7 +34,11 @@ const ASSETS = {
     background: "opaque",
   },
   floor: {
-    prompt: `Cracked stone dungeon floor tiles seen straight from above, dirt, cracks, dark grout. ${TILE_STYLE}`,
+    prompt:
+      `Dungeon floor of large flat cold grey flagstone slabs, full-bleed edge to edge, ` +
+      `absolutely NO border, NO frame, NO brick trim or edging of any kind, ` +
+      `seen straight from directly above, wet muddy cold grey stone, mossy seams, ` +
+      `desaturated, low contrast, worn smooth. ${TILE_STYLE}`,
     size: "1024x1024",
     background: "opaque",
   },

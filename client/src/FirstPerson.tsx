@@ -136,16 +136,17 @@ function drawPlayers(
     if (col < 0 || col >= RENDER_W) continue;
     if (proj.depth >= z[col]) continue; // occluded by a wall
 
-    const h = Math.min(CSS_H * 1.5, CSS_H / proj.depth);
+    const h = Math.min(CSS_H * 1.1, CSS_H / proj.depth);
     const x = proj.screenXFrac * CSS_W;
     const feet = CSS_H / 2 + h / 2;
+    const groundY = feet + h * 0.03; // sink slightly so boots meet the floor, not float
 
     // Colored ground marker so players stay distinguishable behind the shared sprite.
     ctx.save();
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.5;
     ctx.beginPath();
-    ctx.ellipse(x, feet, h * 0.12, h * 0.04, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, groundY, h * 0.1, h * 0.032, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -153,7 +154,7 @@ function drawPlayers(
       const spriteH = h;
       const spriteW = spriteH * (hero.width / hero.height);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(hero, x - spriteW / 2, feet - spriteH, spriteW, spriteH);
+      ctx.drawImage(hero, x - spriteW / 2, groundY - spriteH, spriteW, spriteH);
     } else {
       const bodyH = h * 0.55;
       const bodyW = bodyH * 0.4;
@@ -162,17 +163,17 @@ function drawPlayers(
       ctx.strokeStyle = "rgba(0,0,0,0.5)";
       ctx.lineWidth = Math.max(1, h * 0.01);
       ctx.beginPath();
-      ctx.roundRect(x - bodyW / 2, feet - bodyH, bodyW, bodyH, bodyW * 0.3);
+      ctx.roundRect(x - bodyW / 2, groundY - bodyH, bodyW, bodyH, bodyW * 0.3);
       ctx.fill();
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(x, feet - bodyH - headR * 0.6, headR, 0, Math.PI * 2);
+      ctx.arc(x, groundY - bodyH - headR * 0.6, headR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
     // name — just above the figure's head
-    const nameY = feet - h * 0.92;
+    const nameY = groundY - h * 0.99;
     const fs = Math.max(9, Math.min(20, h * 0.09));
     ctx.font = `${fs}px system-ui`;
     ctx.textAlign = "center";
