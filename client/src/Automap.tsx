@@ -28,18 +28,18 @@ export function Automap({
     const seen = new Set(visited);
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#0b0910";
+    ctx.fillStyle = "#120d0a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Floor indicator.
-    ctx.fillStyle = "#b9addd";
+    ctx.fillStyle = "#c8b090";
     ctx.font = "bold 12px system-ui";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(`Floor ${floor + 1} / ${state.floors}`, 4, TOP / 2 + 2);
 
     // Column + row labels.
-    ctx.fillStyle = "#5b5470";
+    ctx.fillStyle = "#7a6a55";
     ctx.font = "10px system-ui";
     ctx.textAlign = "center";
     for (let x = 0; x < W; x++) ctx.fillText(String.fromCharCode(65 + x), PAD + x * CS + CS / 2, TOP + 8);
@@ -52,10 +52,10 @@ export function Automap({
         const px = PAD + x * CS;
         const py = TOP + PAD + y * CS;
 
-        ctx.fillStyle = t.kind === "entrance" ? "#2a2340" : "#241d33";
+        ctx.fillStyle = t.kind === "entrance" ? "#3a2c20" : "#241a12";
         ctx.fillRect(px, py, CS, CS);
 
-        ctx.strokeStyle = "#6b5f88";
+        ctx.strokeStyle = "#7a5c42";
         ctx.lineWidth = 1.5;
         line(ctx, t.walls.n, px, py, px + CS, py);
         line(ctx, t.walls.e, px + CS, py, px + CS, py + CS);
@@ -63,7 +63,7 @@ export function Automap({
         line(ctx, t.walls.w, px, py, px, py + CS);
 
         if (t.kind === "stairsUp" || t.kind === "stairsDown") {
-          ctx.fillStyle = "#e7d9a0";
+          ctx.fillStyle = "#e8d8b0";
           ctx.font = "13px serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -73,8 +73,8 @@ export function Automap({
     }
 
     // Reported objective coordinates, shown only when they're on this floor.
-    if (state.discovered.exit?.floor === floor) marker(ctx, state.discovered.exit, "#7fd06a", "⇲");
-    if (state.discovered.altar?.floor === floor) marker(ctx, state.discovered.altar, "#e05d5d", "✦");
+    if (state.discovered.exit?.floor === floor) marker(ctx, state.discovered.exit, "#9aab5a", "⇲");
+    if (state.discovered.altar?.floor === floor) marker(ctx, state.discovered.altar, "#d13a2a", "✦");
 
     // You + facing.
     if (me && me.floor === floor) {
