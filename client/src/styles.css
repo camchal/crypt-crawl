@@ -10,6 +10,9 @@
   --danger: #d13a2a;
   --fog: #0d0a08;
   --line: #3a2c20;
+  /* Rustic, retro, haunted-tome type for the UI. */
+  --font-body: "IM Fell English", Georgia, "Times New Roman", serif;
+  --font-display: "Pirata One", "IM Fell English", serif;
 }
 
 * { box-sizing: border-box; }
@@ -18,8 +21,10 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-body);
+  letter-spacing: 0.3px;
 }
+button, input, select, textarea { font-family: inherit; }
 
 /* ---- Entry / lobby ---- */
 .centered {
@@ -39,7 +44,7 @@ body {
   text-align: center;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
-h1 { margin: 0; letter-spacing: 2px; }
+h1 { margin: 0; font-family: var(--font-display); letter-spacing: 2px; font-weight: 400; }
 .tagline { color: var(--muted); margin: 0 0 8px; font-size: 14px; }
 .field {
   background: var(--panel-2);
@@ -84,7 +89,7 @@ h1 { margin: 0; letter-spacing: 2px; }
   flex-direction: column;
   gap: 16px;
 }
-.sidebar h2 { margin: 0; letter-spacing: 2px; }
+.sidebar h2 { margin: 0; font-family: var(--font-display); letter-spacing: 2px; font-weight: 400; }
 .stage {
   padding: 24px;
   display: flex;

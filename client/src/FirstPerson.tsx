@@ -52,6 +52,9 @@ export function FirstPerson({ state, youId }: { state: GameState; youId: string 
     loadSprite("/textures/hero.png").then((c) => {
       if (c) heroRef.current = c;
     });
+    // Canvas text won't trigger a webfont fetch on its own — nudge it so the
+    // sinister in-game type is ready for the render loop.
+    void document.fonts.load("40px 'Pirata One'");
 
     let raf = 0;
     const loop = () => {
@@ -174,8 +177,8 @@ function drawPlayers(
 
     // name — just above the figure's head
     const nameY = groundY - h * 0.99;
-    const fs = Math.max(9, Math.min(20, h * 0.09));
-    ctx.font = `${fs}px system-ui`;
+    const fs = Math.max(10, Math.min(22, h * 0.1));
+    ctx.font = `${fs}px 'Pirata One', system-ui`;
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,0.6)";
     ctx.fillText(p.name, x + 1, nameY + 1);
@@ -193,7 +196,7 @@ function drawCoordPlaque(ctx: CanvasRenderingContext2D, z: Float32Array, label: 
   const cy = CSS_H / 2;
   const alpha = depth < 6 ? 0.85 : 0.35;
 
-  ctx.font = `bold ${size}px Georgia, serif`;
+  ctx.font = `${size}px 'Pirata One', Georgia, serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = `rgba(0,0,0,${alpha * 0.7})`;
@@ -205,7 +208,7 @@ function drawCoordPlaque(ctx: CanvasRenderingContext2D, z: Float32Array, label: 
 function drawHud(ctx: CanvasRenderingContext2D, floor: string, coord: string, facing: string) {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = "bold 22px Georgia, serif";
+  ctx.font = "22px 'Pirata One', Georgia, serif";
   const text = `${floor} · ${coord}  ·  facing ${facing}`;
   ctx.fillStyle = "rgba(0,0,0,0.6)";
   ctx.fillRect(12, CSS_H - 44, ctx.measureText(text).width + 24, 32);

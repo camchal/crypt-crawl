@@ -1,5 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "@fontsource/im-fell-english"; // rustic UI serif
+import "@fontsource/pirata-one"; // sinister in-game display
 import { App } from "./App.js";
 import "./styles.css";
 
