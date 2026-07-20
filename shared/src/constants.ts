@@ -4,24 +4,31 @@
  */
 
 export const DUNGEON = {
-  WIDTH: 7,
-  HEIGHT: 7,
+  WIDTH: 13,
+  HEIGHT: 13,
   /** v1 is single-floor; the model supports N floors joined by stairs. */
   FLOORS: 1,
-  /** Braid chance when carving loops into the recursive-backtracker maze. */
+  /** Braid chance for the legacy recursive-backtracker maze generator. */
   BRAID_CHANCE: 0.35,
+  /** Rooms-and-corridors generator tuning. */
+  ROOM_MIN: 2,
+  ROOM_MAX: 4,
+  ROOM_ATTEMPTS: 40,
+  /** Chance of an extra door between already-connected regions (loops). */
+  EXTRA_CONNECTOR_CHANCE: 0.08,
 } as const;
 
 export const TURN = {
-  MOVES_PER_TURN: 4,
+  MOVES_PER_TURN: 5,
 } as const;
 
 export const DREAD = {
-  BASE_THRESHOLD: 8,
-  PER_EXTRA_FLOOR: 3,
-  /** Dread needed to trigger the haunt, scaled by building height. */
+  /** Fraction of the building's cells that must be newly explored to trigger the haunt. */
+  EXPLORE_FRACTION: 0.18,
+  /** Dread needed to trigger the haunt; scales with building size so it lands
+   * partway through exploration regardless of map dimensions. */
   threshold(floors: number): number {
-    return this.BASE_THRESHOLD + (floors - 1) * this.PER_EXTRA_FLOOR;
+    return Math.round(DUNGEON.WIDTH * DUNGEON.HEIGHT * floors * this.EXPLORE_FRACTION);
   },
 } as const;
 
