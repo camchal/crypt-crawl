@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "@crypt-crawl/shared": "*",
-    "ws": "^8.18.0"
+    "ws": "^8.21.3"
   },
   "devDependencies": {
     "@types/ws": "^8.5.12",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.11",
     "typescript": "^7.0.2"
   }
 }
