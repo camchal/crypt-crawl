@@ -3,18 +3,18 @@
 A turn-based, hidden-traitor, **first-person** co-op dungeon crawler for the
 browser. Inspired by Betrayal at House on the Hill and Mansions of Madness.
 
-You never see the whole map. Each player stands **inside** a raycast maze and
-knows only two things: where they are (a coordinate like `A2` etched on the wall)
-and where the objective is (announced to the party by coordinate in the event
-log — *"the altar stands at D3"*). Getting there is a shared spatial puzzle, and
-the traitor can lie about where they are.
+![Crypt Crawl in-game: a first-person raycast view of a stone corridor with another player ahead, next to the dread meter and personal automap.](docs/images/screenshot.png)
 
-The building is a **single floor**. You enter at the center; the exit (survivor
-goal) is one corner and the altar (traitor goal) is another, so the two sides pull
-across the maze in opposite directions. A party of 2-6 explores. As new rooms are
-entered, **dread** rises. When it crosses the threshold **the haunt begins**: one
-player is secretly turned into the traitor. Survivors race to the exit; the
-traitor races to the altar.
+Find the exit first! If you take too long, then you are turned and need to look for the altar!
+
+## Controls
+
+- Up / W — step forward, Down / S — step back (costs 1 of your 4 steps)
+- Left / A and Right / D — turn 90 degrees (free)
+- `E` or Enter — end your turn (Remember to end it for other sake!)
+
+Read your coordinate off the wall ahead (and the bottom-left readout). Use the
+personal automap and the coordinates announced in the log to navigate.
 
 ## Stack
 
@@ -28,14 +28,26 @@ traitor races to the altar.
 
 ## Run it
 
+**1. Start the server + client.**
+
 ```bash
 npm install          # installs all workspaces
 npm run dev          # starts server (ws://localhost:8787) + client (http://localhost:5373)
 ```
 
-Then open http://localhost:5373 in a couple of browser tabs (or share the room
-code with friends on your network). One tab creates a room, the others join by
-code. Host clicks **Begin the descent**.
+**2. Open the first player.** Go to http://localhost:5373 in a browser tab. Enter
+a name and **create a room** — you'll get a short room code. This tab is the host.
+
+**3. Add a second player.** Open a **second tab** and go to the same
+http://localhost:5373. A private/incognito window works too  but is not neccessary— it just keeps the
+two players signed in separately. Enter a different name, **join by code**, and
+paste the host's room code.
+
+> Repeat step 3 for each extra player (2-6 total). To play with friends on your
+> network, share the room code and your machine's LAN address instead of
+> `localhost`.
+
+**4. Start the game.** Back in the host tab, click **Begin the descent**.
 
 Or run the halves separately:
 
@@ -62,14 +74,6 @@ downscales the raw generations into the tiny assets we ship (~KB each); the clie
 them at runtime and falls back to procedural textures when none are present — so
 the game runs with or without generated art.
 
-## Controls
-
-- Up / W — step forward, Down / S — step back (costs 1 of your 4 steps)
-- Left / A and Right / D — turn 90 degrees (free)
-- `E` or Enter — end your turn
-
-Read your coordinate off the wall ahead (and the bottom-left readout). Use the
-personal automap and the coordinates announced in the log to navigate.
 
 ## Status: first-person slice
 
